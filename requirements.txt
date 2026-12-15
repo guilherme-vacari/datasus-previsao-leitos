@@ -8,3 +8,5 @@ argparse
 pathlib
 pyreaddbc
 dbfread
+matplotlib
+pandera==0.36.0
