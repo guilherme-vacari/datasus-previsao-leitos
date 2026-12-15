@@ -3,6 +3,8 @@ from pathlib import Path
 
 import pandas as pd
 
+from src.features.validate import validar_serie
+
 RAIZ = Path(__file__).resolve().parents[2]
 RAW_DIR = RAIZ / "data" / "raw"
 PROCESSED_DIR = RAIZ / "data" / "processed"
@@ -70,7 +72,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Constrói a série mensal limpa.")
     parser.add_argument("--uf", default="PR")
     args = parser.parse_args()
-    serie = construir_serie(args.uf)
+    serie = validar_serie(construir_serie(args.uf))
     PROCESSED_DIR.mkdir(parents=True, exist_ok=True)
     saida = PROCESSED_DIR / f"serie_mensal_{args.uf}.parquet"
     serie.to_parquet(saida, index=False)

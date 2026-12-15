@@ -1,4 +1,5 @@
 import pandas as pd
+import pytest
 
 from src.features import clean
 
@@ -17,9 +18,11 @@ def _df(**colunas):
     base.update(colunas)
     return pd.DataFrame(base)
 
+
 def test_converte_numericas():
     resultado = clean.converter_tipos(_df(DIAS_PERM=['7']))
     assert resultado["DIAS_PERM"].iloc[0] == 7
+
 
 def _escrever_raw(pasta, nome, datas):
     df = pd.DataFrame(
@@ -43,4 +46,9 @@ def test_construir_serie_soma_meses_entre_arquivos(tmp_path):
     _escrever_raw(tmp_path, "sih_rd_PR_202302.parquet", ["20230210", "20230301"])
     resultado = clean.construir_serie("PR", raw_dir=tmp_path, n_descartar=1)
     assert list(resultado["internacoes"]) == [2, 2]
+
+
+def test_construir_serie_sem_arquivos_levanta_erro(tmp_path):
+    with pytest.raises(FileNotFoundError):
+        clean.construir_serie("PR", raw_dir=tmp_path)
 
