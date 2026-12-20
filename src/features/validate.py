@@ -18,7 +18,7 @@ SCHEMA_SERIE = pa.DataFrameSchema(
             unique=True,
         ),
         "internacoes": pa.Column(int, checks=pa.Check.gt(0)),
-        "dias_leito": pa.Column(float, checks=pa.Check.gt(0)),
+        "dias_leito": pa.Column(float, coerce=True,checks=pa.Check.gt(0)),
     },
     checks=pa.Check(_sem_buracos, error="há meses faltando na série"),
     strict=True,
