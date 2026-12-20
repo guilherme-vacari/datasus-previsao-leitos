@@ -116,7 +116,7 @@ def test_resumir_calcula_medias():
 def test_comparar_baselines_cobre_todos_os_modelos_e_alvos():
     tabela = backtest.comparar_baselines(_serie_ciclica())
     assert len(tabela) == len(backtest.BASELINES) * len(backtest.ALVOS)
-    assert set(tabela["modelo"]) == {"naive", "sazonal_naive"}
+    assert set(tabela["modelo"]) == set(backtest.BASELINES)
     assert set(tabela["alvo"]) == {"internacoes", "dias_leito"}
     sazonal = tabela[tabela["modelo"] == "sazonal_naive"]
     assert sazonal["wape_medio"].tolist() == pytest.approx([0.0, 0.0])
@@ -132,4 +132,15 @@ def test_main_le_a_serie_e_grava_o_csv(tmp_path, monkeypatch, capsys):
     saida = tmp_path / "backtest_baselines_PR.csv"
     assert saida.exists()
     assert "sazonal_naive" in capsys.readouterr().out
-    assert len(pd.read_csv(saida)) == 4
+    assert len(pd.read_csv(saida)) == len(backtest.BASELINES) * len(backtest.ALVOS)
+
+
+def test_sazonal_com_tendencia_vence_o_sazonal_naive_em_serie_que_cresce():
+    ciclo = [100 + 10 * i for i in range(12)]
+    valores = [ciclo[i % 12] * 1.1 ** (i // 12) for i in range(69)]
+    serie = _serie(valores=valores)
+    sazonal = backtest.rodar_backtest(serie, "dias_leito", baselines.previsao_sazonal_naive)
+    com_tendencia = backtest.rodar_backtest(
+        serie, "dias_leito", baselines.previsao_sazonal_com_tendencia
+    )
+    assert com_tendencia["wape"].mean() < sazonal["wape"].mean()

@@ -20,6 +20,7 @@ Previsor = Callable[[np.ndarray, int], np.ndarray]
 BASELINES: dict[str, Previsor] = {
     "naive": baselines.previsao_naive,
     "sazonal_naive": baselines.previsao_sazonal_naive,
+    "sazonal_com_tendencia": baselines.previsao_sazonal_com_tendencia,
 }
 
 
