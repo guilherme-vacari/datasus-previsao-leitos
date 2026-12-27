@@ -14,7 +14,6 @@ ALVOS = ("internacoes", "dias_leito")
 RAIZ = Path(__file__).resolve().parents[2]
 PROCESSED_DIR = RAIZ / "data" / "processed"
 
-# Um previsor recebe só o treino (array) e o horizonte, e devolve o array previsto.
 Previsor = Callable[[np.ndarray, int], np.ndarray]
 
 BASELINES: dict[str, Previsor] = {

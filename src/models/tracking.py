@@ -7,7 +7,7 @@ import pandas as pd
 from mlflow import MlflowClient
 
 from src.features.validate import validar_serie
-from src.models import backtest
+from src.models import backtest, estatisticos
 
 RAIZ = Path(__file__).resolve().parents[2]
 PROCESSED_DIR = RAIZ / "data" / "processed"
@@ -21,11 +21,7 @@ def configurar(
     artifact_dir: Path = ARTIFACT_DIR,
     experimento: str = EXPERIMENTO,
 ) -> None:
-    """Aponta o MLflow para o banco local e garante que o experimento existe.
 
-    O experimento é criado com `artifact_location` explícito, senão os arquivos
-    das runs iriam para uma pasta `mlruns/` no diretório em que o código rodou.
-    """
     if MlflowClient(tracking_uri).get_experiment_by_name(experimento) is None:
         MlflowClient(tracking_uri).create_experiment(
             experimento, artifact_location=Path(artifact_dir).resolve().as_uri()
@@ -43,11 +39,7 @@ def registrar_backtest(
     tracking_uri: str = TRACKING_URI,
     artifact_dir: Path = ARTIFACT_DIR,
 ) -> str:
-    """Roda o backtest de um previsor e registra tudo numa run do MLflow.
 
-    Registra os parâmetros, o WAPE e o MAE médios, o WAPE por ano de teste e a
-    tabela de erros por fold. Devolve o id da run.
-    """
     configurar(tracking_uri, artifact_dir)
     resultados = backtest.rodar_backtest(serie, alvo, previsor)
     resumo = backtest.resumir(resultados)
@@ -74,29 +66,81 @@ def registrar_backtest(
     return run.info.run_id
 
 
-def registrar_baselines(
+def registrar_modelos(
     serie: pd.DataFrame,
+    modelos: dict[str, backtest.Previsor],
+    params_por_modelo: dict[str, dict] | None = None,
     tracking_uri: str = TRACKING_URI,
     artifact_dir: Path = ARTIFACT_DIR,
 ) -> pd.DataFrame:
-    """Registra uma run para cada combinação de baseline e alvo."""
+  
+    params_por_modelo = params_por_modelo or {}
     linhas = []
     for alvo in backtest.ALVOS:
-        for nome, previsor in backtest.BASELINES.items():
+        for nome, previsor in modelos.items():
             run_id = registrar_backtest(
-                serie, alvo, nome, previsor, tracking_uri=tracking_uri, artifact_dir=artifact_dir
+                serie,
+                alvo,
+                nome,
+                previsor,
+                params_extra=params_por_modelo.get(nome),
+                tracking_uri=tracking_uri,
+                artifact_dir=artifact_dir,
             )
             linhas.append({"modelo": nome, "alvo": alvo, "run_id": run_id})
     return pd.DataFrame(linhas)
 
 
+def registrar_baselines(
+    serie: pd.DataFrame,
+    tracking_uri: str = TRACKING_URI,
+    artifact_dir: Path = ARTIFACT_DIR,
+) -> pd.DataFrame:
+    """Registra uma run para cada baseline e cada alvo."""
+    return registrar_modelos(
+        serie,
+        backtest.BASELINES,
+        params_por_modelo={nome: {"familia": "baseline"} for nome in backtest.BASELINES},
+        tracking_uri=tracking_uri,
+        artifact_dir=artifact_dir,
+    )
+
+
+def registrar_estatisticos(
+    serie: pd.DataFrame,
+    tracking_uri: str = TRACKING_URI,
+    artifact_dir: Path = ARTIFACT_DIR,
+) -> pd.DataFrame:
+    """Registra uma run para cada modelo estatístico e cada alvo."""
+    return registrar_modelos(
+        serie,
+        estatisticos.MODELOS,
+        params_por_modelo=estatisticos.PARAMS,
+        tracking_uri=tracking_uri,
+        artifact_dir=artifact_dir,
+    )
+
+
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Registra os baselines no MLflow.")
+    parser = argparse.ArgumentParser(description="Registra os backtests no MLflow.")
     parser.add_argument("--uf", default="PR")
+    parser.add_argument(
+        "--grupo", choices=["baselines", "estatisticos", "todos"], default="todos"
+    )
     args = parser.parse_args()
 
     serie = validar_serie(pd.read_parquet(PROCESSED_DIR / f"serie_mensal_{args.uf}.parquet"))
-    runs = registrar_baselines(serie)
+    runs = pd.concat(
+        [
+            executar(serie)
+            for grupo, executar in [
+                ("baselines", registrar_baselines),
+                ("estatisticos", registrar_estatisticos),
+            ]
+            if args.grupo in (grupo, "todos")
+        ],
+        ignore_index=True,
+    )
     print(f"{len(runs)} runs registradas no experimento '{EXPERIMENTO}'.")
     print("Para ver: mlflow ui --backend-store-uri sqlite:///mlflow.db --port 5000")
 

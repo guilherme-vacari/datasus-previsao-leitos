@@ -11,3 +11,4 @@ dbfread
 matplotlib
 pandera==0.36.0
 mlflow==3.19.0
+statsmodels==0.15.0

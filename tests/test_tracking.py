@@ -20,7 +20,7 @@ def _serie(n=69):
 
 @pytest.fixture
 def ambiente(tmp_path):
-    """Banco e pasta de artefatos temporários, para o teste não tocar no projeto."""
+
     return {
         "tracking_uri": f"sqlite:///{(tmp_path / 'mlflow.db').as_posix()}",
         "artifact_dir": tmp_path / "artefatos",
@@ -76,3 +76,17 @@ def test_artefatos_ficam_na_pasta_configurada(ambiente):
         _serie(), "internacoes", "naive", baselines.previsao_naive, **ambiente
     )
     assert any(ambiente["artifact_dir"].rglob("folds.csv"))
+
+
+def test_registrar_estatisticos_grava_a_familia_e_a_configuracao(ambiente):
+    from src.models import estatisticos
+
+    runs = tracking.registrar_estatisticos(_serie(), **ambiente)
+    assert len(runs) == len(estatisticos.MODELOS) * len(backtest.ALVOS)
+
+    client = mlflow.MlflowClient(ambiente["tracking_uri"])
+    amortecido = runs[(runs["modelo"] == "hw_amortecido") & (runs["alvo"] == "internacoes")]
+    params = client.get_run(amortecido["run_id"].iloc[0]).data.params
+    assert params["familia"] == "holt_winters"
+    assert params["amortecida"] == "True"
+    assert params["sazonalidade"] == "add"
